@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Phishing URL Detector</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0f1117;
+      color: #e1e4e8;
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+    .container { max-width: 860px; margin: 0 auto; }
+
+    /* ── Header ── */
+    .header { text-align: center; margin-bottom: 2.5rem; }
+    .header h1 { font-size: 1.9rem; font-weight: 700; color: #fff; }
+    .header p  { margin-top: 0.4rem; color: #8b949e; font-size: 0.9rem; }
+    .badge {
+      display: inline-block; margin-top: 0.6rem;
+      background: #1d9e7520; border: 1px solid #1d9e75;
+      color: #1d9e75; border-radius: 20px;
+      padding: 0.2rem 0.8rem; font-size: 0.75rem; font-weight: 600;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 12px;
+      padding: 1.75rem 2rem;
+      margin-bottom: 1.5rem;
+    }
+    .card-title {
+      font-size: 0.8rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.06em;
+      color: #8b949e; margin-bottom: 1rem;
+    }
+
+    /* ── Input ── */
+    .input-row { display: flex; gap: 0.75rem; }
+    .url-input {
+      flex: 1;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 0.7rem 1rem;
+      font-size: 0.95rem;
+      color: #e1e4e8;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .url-input:focus { border-color: #6c63ff; }
+    .url-input::placeholder { color: #484f58; }
+
+    .btn {
+      background: #6c63ff;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 0.7rem 1.4rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.2s, transform 0.1s;
+    }
+    .btn:hover   { background: #5a52d5; }
+    .btn:active  { transform: scale(0.97); }
+    .btn:disabled { background: #30363d; cursor: not-allowed; }
+
+    /* ── Examples ── */
+    .examples { margin-top: 0.75rem; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .ex-btn {
+      background: #21262d; border: 1px solid #30363d;
+      border-radius: 16px; padding: 0.25rem 0.7rem;
+      font-size: 0.72rem; color: #8b949e; cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .ex-btn:hover { background: #30363d; color: #e1e4e8; }
+
+    /* ── Result ── */
+    .result-box { display: none; margin-top: 1.25rem; }
+
+    .verdict {
+      display: flex; align-items: center; gap: 1rem;
+      padding: 1.25rem 1.5rem;
+      border-radius: 10px; margin-bottom: 1rem;
+    }
+    .verdict.phishing { background: #3d1212; border: 1px solid #6b2020; }
+    .verdict.legit    { background: #0d2818; border: 1px solid #1d5e35; }
+
+    .verdict-icon { font-size: 2rem; }
+    .verdict-text h2 { font-size: 1.2rem; font-weight: 700; }
+    .verdict.phishing .verdict-text h2 { color: #f85149; }
+    .verdict.legit    .verdict-text h2 { color: #3fb950; }
+    .verdict-text p { font-size: 0.82rem; color: #8b949e; margin-top: 0.2rem; }
+
+    /* ── Probability Bars ── */
+    .prob-section { margin-bottom: 1rem; }
+    .prob-row { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; font-size: 0.82rem; }
+    .prob-label { width: 80px; color: #8b949e; }
+    .bar-bg { flex: 1; height: 8px; background: #21262d; border-radius: 4px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 4px; transition: width 0.6s ease; }
+    .bar-fill.phishing { background: #f85149; }
+    .bar-fill.legit    { background: #3fb950; }
+    .prob-val { width: 44px; text-align: right; font-weight: 600; }
+
+    /* ── Feature Grid ── */
+    .feat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 0.5rem;
+    }
+    .feat-item {
+      background: #0d1117;
+      border: 1px solid #21262d;
+      border-radius: 8px;
+      padding: 0.6rem 0.75rem;
+    }
+    .feat-name  { font-size: 0.72rem; color: #484f58; margin-bottom: 0.2rem; }
+    .feat-value { font-size: 0.95rem; font-weight: 600; color: #e1e4e8; }
+    .feat-value.warn { color: #f0883e; }
+    .feat-value.good { color: #3fb950; }
+
+    /* ── Charts ── */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+    .chart-card img { width: 100%; border-radius: 8px; }
+    @media (max-width: 620px) {
+      .input-row { flex-direction: column; }
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ── Error ── */
+    .error-msg {
+      background: #3d1212; border: 1px solid #6b2020;
+      border-radius: 8px; padding: 0.75rem 1rem;
+      color: #f85149; font-size: 0.85rem; margin-top: 0.75rem;
+      display: none;
+    }
+
+    /* ── Footer ── */
+    .footer { text-align: center; margin-top: 2rem; color: #484f58; font-size: 0.78rem; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <h1>Phishing URL Detector</h1>
+    <p>Cybersecurity ML Project — URL Feature Analysis + Naive Bayes / Random Forest / XGBoost</p>
+    <span class="badge">Ethical &amp; Defensive Use Only</span>
+  </div>
+
+  <!-- ── Analyse Card ── -->
+  <div class="card">
+    <div class="card-title">Analyse a URL</div>
+    <div class="input-row">
+      <input class="url-input" id="url-input" type="text"
+             placeholder="https://example.com/login?verify=true"
+             onkeydown="if(event.key==='Enter') analyse()"/>
+      <button class="btn" id="analyse-btn" onclick="analyse()">Analyse</button>
+    </div>
+
+    <div class="examples">
+      <span style="font-size:0.72rem;color:#484f58;align-self:center;">Try:</span>
+      <button class="ex-btn" onclick="setURL('https://www.google.com/search?q=python')">google.com (legit)</button>
+      <button class="ex-btn" onclick="setURL('https://github.com/scikit-learn/scikit-learn')">github.com (legit)</button>
+      <button class="ex-btn" onclick="setURL('http://192.168.1.1/login/verify?user=admin')">IP login (phishing)</button>
+      <button class="ex-btn" onclick="setURL('http://secure.paypa1-login.verify-account.xyz/update/credentials')">paypa1 fake (phishing)</button>
+      <button class="ex-btn" onclick="setURL('http://amazon@secure-prize-winner.tk/claim?token=abc123xyz')">@ trick (phishing)</button>
+    </div>
+
+    <div class="error-msg" id="error-msg"></div>
+
+    <div class="result-box" id="result-box">
+      <div class="verdict" id="verdict-box">
+        <div class="verdict-icon" id="verdict-icon"></div>
+        <div class="verdict-text">
+          <h2 id="verdict-label"></h2>
+          <p  id="verdict-sub"></p>
+        </div>
+      </div>
+
+      <div class="prob-section">
+        <div class="prob-row">
+          <span class="prob-label">Phishing</span>
+          <div class="bar-bg"><div class="bar-fill phishing" id="phish-bar" style="width:0%"></div></div>
+          <span class="prob-val" id="phish-val">0%</span>
+        </div>
+        <div class="prob-row">
+          <span class="prob-label">Legitimate</span>
+          <div class="bar-bg"><div class="bar-fill legit" id="legit-bar" style="width:0%"></div></div>
+          <span class="prob-val" id="legit-val">0%</span>
+        </div>
+      </div>
+
+      <div class="card-title" style="margin-top:1rem">Extracted Features</div>
+      <div class="feat-grid" id="feat-grid"></div>
+    </div>
+  </div>
+
+  <!-- ── Charts Card ── -->
+  {% if charts_ready %}
+  <div class="card">
+    <div class="card-title">Model Performance Charts</div>
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="card-title">ROC Curves</div>
+        <img src="/static/roc_curves.png" alt="ROC Curves"/>
+      </div>
+      <div class="chart-card">
+        <div class="card-title">Model Comparison</div>
+        <img src="/static/model_comparison.png" alt="Model Comparison"/>
+      </div>
+      <div class="chart-card">
+        <div class="card-title">Feature Importance</div>
+        <img src="/static/feature_importance.png" alt="Feature Importance"/>
+      </div>
+      <div class="chart-card">
+        <div class="card-title">Confusion Matrices</div>
+        <img src="/static/confusion_matrices.png" alt="Confusion Matrices"/>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="card" style="text-align:center;color:#484f58;font-size:0.85rem;">
+    Run <code style="color:#6c63ff">python train_model.py</code> to generate performance charts.
+  </div>
+  {% endif %}
+
+  <div class="footer">
+    Built for educational &amp; defensive cybersecurity purposes only &nbsp;|&nbsp;
+    Model: {{ model_name }}
+  </div>
+</div>
+
+<script>
+  const WARN_FEATURES = ['has_ip','has_at_symbol','has_double_slash','unusual_tld','keyword_count'];
+  const GOOD_FEATURES = ['has_https'];
+
+  function setURL(u) { document.getElementById('url-input').value = u; }
+
+  async function analyse() {
+    const url = document.getElementById('url-input').value.trim();
+    const btn = document.getElementById('analyse-btn');
+    const err = document.getElementById('error-msg');
+    const res = document.getElementById('result-box');
+
+    err.style.display = 'none';
+    res.style.display = 'none';
+    if (!url) { showErr('Please enter a URL.'); return; }
+
+    btn.disabled = true;
+    btn.textContent = 'Analysing…';
+
+    try {
+      const resp = await fetch('/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url })
+      });
+      const data = await resp.json();
+
+      if (data.error) { showErr(data.error); return; }
+
+      const isPhish = data.prediction === 1;
+
+      // Verdict
+      const vbox = document.getElementById('verdict-box');
+      vbox.className = 'verdict ' + (isPhish ? 'phishing' : 'legit');
+      document.getElementById('verdict-icon').textContent  = isPhish ? '🚨' : '✅';
+      document.getElementById('verdict-label').textContent = data.label;
+      document.getElementById('verdict-sub').textContent   =
+        isPhish
+          ? `Confidence: ${data.confidence}% — This URL shows phishing characteristics.`
+          : `Confidence: ${data.confidence}% — This URL appears legitimate.`;
+
+      // Bars
+      document.getElementById('phish-bar').style.width = data.phishing_prob + '%';
+      document.getElementById('legit-bar').style.width = data.legit_prob    + '%';
+      document.getElementById('phish-val').textContent = data.phishing_prob.toFixed(1) + '%';
+      document.getElementById('legit-val').textContent = data.legit_prob.toFixed(1)    + '%';
+
+      // Features
+      const grid = document.getElementById('feat-grid');
+      grid.innerHTML = '';
+      for (const [k, v] of Object.entries(data.features)) {
+        const isWarn = WARN_FEATURES.includes(k) && v > 0;
+        const isGood = GOOD_FEATURES.includes(k) && v === 1;
+        const cls    = isWarn ? 'warn' : isGood ? 'good' : '';
+        grid.innerHTML += `
+          <div class="feat-item">
+            <div class="feat-name">${k.replace(/_/g,' ')}</div>
+            <div class="feat-value ${cls}">${v}</div>
+          </div>`;
+      }
+
+      res.style.display = 'block';
+    } catch(e) {
+      showErr('Network error. Is the Flask server running?');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Analyse';
+    }
+  }
+
+  function showErr(msg) {
+    const e = document.getElementById('error-msg');
+    e.textContent = msg;
+    e.style.display = 'block';
+  }
+</script>
+</body>
+</html>
